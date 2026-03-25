@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timer Tool v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* =============================================
+   ① テーマ切替：CSS変数でダーク/ライトを管理
+   → data-theme属性を切り替えるだけで全色が変わる
+   ============================================= */
+:root, [data-theme="dark"] {
+  --bg: #0f0f13;
+  --surface: #1a1a22;
+  --surface2: #22222e;
+  --surface3: #2c2c3a;
+  --accent: #7c6efa;
+  --accent2: #fa6e7c;
+  --accent3: #6efaaa;
+  --text: #f0eff8;
+  --muted: #6b6a7a;
+  --border: #2e2d3e;
+  --border2: #3e3d52;
+  --shadow: 0 32px 80px rgba(0,0,0,0.5);
+  --pomo-work: #fa6e7c;
+  --pomo-short: #6efaaa;
+  --pomo-long: #7c6efa;
+}
+[data-theme="light"] {
+  --bg: #f5f4ff;
+  --surface: #ffffff;
+  --surface2: #ededf7;
+  --surface3: #e2e1f0;
+  --accent: #6255e0;
+  --accent2: #e04060;
+  --accent3: #1a9e5c;
+  --text: #1a1928;
+  --muted: #8887a0;
+  --border: #dddcee;
+  --border2: #cccbe0;
+  --shadow: 0 12px 40px rgba(80,70,180,0.12);
+  --pomo-work: #e04060;
+  --pomo-short: #1a9e5c;
+  --pomo-long: #6255e0;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans JP', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px 16px 60px;
+  transition: background 0.3s, color 0.3s;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 36px 36px 32px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: var(--shadow);
+  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+}
+
+/* ===== ヘッダー ===== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.title {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+/* ① テーマ切替ボタン */
+.theme-btn {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ===== タブ ===== */
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--surface2);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 28px;
+  transition: background 0.3s;
+}
+.tab-btn {
+  flex: 1;
+  padding: 8px 4px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.tab-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+
+/* ===== ④ ポモドーロ：フェーズバッジ ===== */
+.pomo-badge { display: none; text-align: center; margin-bottom: 14px; }
+.pomo-badge.visible { display: block; }
+.pomo-phase-label {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  transition: background 0.4s, color 0.4s;
+}
+.pomo-phase-label.work  { background: rgba(250,110,124,0.15); color: var(--pomo-work); }
+.pomo-phase-label.short { background: rgba(110,250,170,0.15); color: var(--pomo-short); }
+.pomo-phase-label.long  { background: rgba(124,110,250,0.15); color: var(--pomo-long); }
+
+/* ===== 時間表示 ===== */
+.display-wrap {
+  text-align: center;
+  margin-bottom: 8px;
+  min-height: 90px;
+  display: flex; align-items: center; justify-content: center;
+}
+.time-display {
+  font-family: 'Space Mono', monospace;
+  font-size: 68px;
+  font-weight: 700;
+  letter-spacing: -2px;
+  line-height: 1;
+  color: var(--text);
+  transition: color 0.3s;
+}
+.time-display.running    { color: var(--accent); }
+.time-display.finished   { color: var(--accent2); }
+.time-display.pomo-work  { color: var(--pomo-work); }
+.time-display.pomo-short { color: var(--pomo-short); }
+.time-display.pomo-long  { color: var(--pomo-long); }
+.time-ms { font-size: 28px; color: var(--muted); font-weight: 400; }
+
+/* ===== ④ ポモドーロ：セッションドット ===== */
+.pomo-dots { display: none; justify-content: center; gap: 8px; margin: 10px 0 6px; }
+.pomo-dots.visible { display: flex; }
+.pomo-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border2);
+  background: transparent;
+  transition: all 0.3s;
+}
+.pomo-dot.done    { background: var(--pomo-work); border-color: var(--pomo-work); }
+.pomo-dot.current { border-color: var(--pomo-work); box-shadow: 0 0 0 3px rgba(250,110,124,0.2); }
+
+/* ===== 進捗バー ===== */
+.progress-wrap { margin-bottom: 24px; display: none; }
+.progress-wrap.visible { display: block; }
+.progress-track { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+.progress-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 0.4s linear, background 0.3s;
+  width: 100%;
+}
+.progress-bar.low   { background: var(--accent2); }
+.progress-bar.work  { background: var(--pomo-work); }
+.progress-bar.short { background: var(--pomo-short); }
+.progress-bar.long  { background: var(--pomo-long); }
+
+/* ===== スペーサー ===== */
+.sw-spacer { height: 60px; margin-bottom: 24px; }
+
+/* ===== 入力エリア ===== */
+.timer-input-area { margin-bottom: 24px; display: none; }
+.timer-input-area.visible { display: block; }
+.input-label {
+  font-size: 11px; letter-spacing: 0.12em;
+  color: var(--muted); text-transform: uppercase; margin-bottom: 8px;
+}
+.preset-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.preset-btn {
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-family: 'Space Mono', monospace;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+.number-row { display: flex; align-items: center; gap: 8px; }
+.number-input {
+  flex: 1;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  font-size: 20px;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.2s, background 0.3s;
+}
+.number-input:focus { border-color: var(--accent); }
+.unit-label { font-size: 12px; color: var(--muted); min-width: 20px; }
+
+/* ===== ④ ポモドーロ設定パネル ===== */
+.pomo-settings {
+  display: none;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  background: var(--surface2);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  transition: background 0.3s;
+}
+.pomo-settings.visible { display: block; }
+.pomo-settings-title {
+  font-size: 11px; letter-spacing: 0.12em;
+  color: var(--muted); text-transform: uppercase; margin-bottom: 12px;
+}
+.pomo-row {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 8px;
+}
+.pomo-row:last-child { margin-bottom: 0; }
+.pomo-row-label { font-size: 13px; color: var(--text); }
+.pomo-row-input {
+  width: 64px;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  text-align: center;
+  outline: none;
+}
+
+/* ===== アラートバナー ===== */
+.alert-banner {
+  text-align: center;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(250,110,124,0.12);
+  border: 1px solid rgba(250,110,124,0.3);
+  color: var(--accent2);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 20px;
+  display: none;
+  animation: pop 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+.alert-banner.show { display: block; }
+@keyframes pop {
+  from { transform: scale(0.9); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+
+/* ===== ボタン ===== */
+.btn-row { display: flex; gap: 10px; }
+.btn {
+  flex: 1;
+  padding: 14px;
+  border: none;
+  border-radius: 14px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.1); }
+.btn-primary.stop { background: var(--accent2); }
+.btn-secondary {
+  background: var(--surface2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  flex: none;
+  width: 56px;
+}
+.btn-secondary:hover { color: var(--text); border-color: var(--border2); }
+
+/* ===== ラップリスト ===== */
+.laps-section { margin-top: 22px; display: none; }
+.laps-section.visible { display: block; }
+.section-header {
+  font-size: 11px; letter-spacing: 0.12em;
+  color: var(--muted); text-transform: uppercase; margin-bottom: 8px;
+}
+.lap-list { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.lap-list::-webkit-scrollbar { width: 4px; }
+.lap-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.lap-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 12px;
+  background: var(--surface2);
+  border-radius: 8px;
+  font-size: 13px;
+  animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; } }
+.lap-num   { color: var(--muted); font-family: 'Space Mono', monospace; font-size: 11px; }
+.lap-time  { font-family: 'Space Mono', monospace; color: var(--text); }
+.lap-split { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); }
+
+/* =============================================
+   ③ 履歴保存：履歴パネルのスタイル
+   ============================================= */
+.history-section { display: none; }
+.history-section.visible { display: block; }
+.history-header-row {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 10px;
+}
+.history-clear-btn {
+  font-size: 11px; color: var(--muted);
+  background: none; border: none; cursor: pointer;
+  padding: 2px 6px; border-radius: 4px; transition: color 0.2s;
+}
+.history-clear-btn:hover { color: var(--accent2); }
+.history-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.history-list::-webkit-scrollbar { width: 4px; }
+.history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.history-item {
+  display: flex; align-items: center;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border-radius: 10px;
+  font-size: 13px;
+  gap: 10px;
+  animation: fadeIn 0.2s ease;
+}
+.history-badge {
+  font-size: 10px; padding: 2px 8px;
+  border-radius: 10px; font-weight: 500; white-space: nowrap;
+}
+.badge-sw    { background: rgba(124,110,250,0.15); color: var(--accent); }
+.badge-timer { background: rgba(250,110,124,0.15); color: var(--accent2); }
+.badge-pomo  { background: rgba(110,250,170,0.15); color: var(--accent3); }
+.history-val  { font-family: 'Space Mono', monospace; color: var(--text); flex: 1; text-align: right; font-size: 13px; }
+.history-date { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.empty-state  { text-align: center; padding: 24px; color: var(--muted); font-size: 13px; }
+
+.divider { height: 1px; background: var(--border); margin: 20px 0 0; }
+
+/* ===== キーボードショートカットヒント ===== */
+.shortcut-hint {
+  margin-top: 16px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+.shortcut-hint kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  margin: 0 2px;
+}
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- ヘッダー -->
+  <div class="header">
+    <span class="title">⏱ Timer Tool</span>
+    <!-- ① テーマ切替ボタン -->
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="テーマ切替 (T)">🌙</button>
+  </div>
+
+  <!-- タブ -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('sw')">ストップ</button>
+    <button class="tab-btn" onclick="switchTab('timer')">タイマー</button>
+    <button class="tab-btn" onclick="switchTab('pomo')">🍅 ポモ</button>
+    <button class="tab-btn" onclick="switchTab('history')">📋 履歴</button>
+  </div>
+
+  <!-- ④ ポモドーロ：フェーズバッジ -->
+  <div class="pomo-badge" id="pomoBadge">
+    <span class="pomo-phase-label work" id="pomoPhaseLabel">🍅 作業時間</span>
+  </div>
+
+  <!-- アラートバナー -->
+  <div class="alert-banner" id="alertBanner">⏰ 時間になりました！</div>
+
+  <!-- 時間表示 -->
+  <div class="display-wrap">
+    <div class="time-display" id="timeDisplay">
+      <span id="mainTime">00:00</span><span class="time-ms" id="msTime">.00</span>
+    </div>
+  </div>
+
+  <!-- ④ ポモドーロ：セッションドット -->
+  <div class="pomo-dots" id="pomoDots">
+    <div class="pomo-dot current" id="dot0"></div>
+    <div class="pomo-dot" id="dot1"></div>
+    <div class="pomo-dot" id="dot2"></div>
+    <div class="pomo-dot" id="dot3"></div>
+  </div>
+
+  <!-- 進捗バー -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+  </div>
+
+  <!-- ストップウォッチ用スペーサー -->
+  <div class="sw-spacer" id="swSpacer"></div>
+
+  <!-- タイマー入力エリア -->
+  <div class="timer-input-area" id="timerInputArea">
+    <div class="input-label">時間を設定</div>
+    <div class="preset-row">
+      <button class="preset-btn" onclick="setPreset(60)">1分</button>
+      <button class="preset-btn" onclick="setPreset(180)">3分</button>
+      <button class="preset-btn" onclick="setPreset(300)">5分</button>
+      <button class="preset-btn" onclick="setPreset(600)">10分</button>
+      <button class="preset-btn" onclick="setPreset(1500)">25分</button>
+    </div>
+    <div class="number-row">
+      <input class="number-input" type="number" id="timerMin" min="0" max="99" value="1">
+      <span class="unit-label">分</span>
+      <input class="number-input" type="number" id="timerSec" min="0" max="59" value="0">
+      <span class="unit-label">秒</span>
+    </div>
+  </div>
+
+  <!-- ④ ポモドーロ設定パネル -->
+  <div class="pomo-settings" id="pomoSettings">
+    <div class="pomo-settings-title">時間設定（分）</div>
+    <div class="pomo-row">
+      <span class="pomo-row-label">🍅 作業時間</span>
+      <input class="pomo-row-input" type="number" id="pomoWork" value="25" min="1" max="60">
+    </div>
+    <div class="pomo-row">
+      <span class="pomo-row-label">☕ 短い休憩</span>
+      <input class="pomo-row-input" type="number" id="pomoShort" value="5" min="1" max="30">
+    </div>
+    <div class="pomo-row">
+      <span class="pomo-row-label">🛌 長い休憩</span>
+      <input class="pomo-row-input" type="number" id="pomoLong" value="15" min="1" max="60">
+    </div>
+  </div>
+
+  <!-- ボタン -->
+  <div class="btn-row" id="mainBtnRow">
+    <button class="btn btn-primary" id="startStopBtn" onclick="handleStartStop()">スタート</button>
+    <button class="btn btn-secondary" id="lapResetBtn" onclick="handleLapReset()">リセット</button>
+  </div>
+
+  <!-- ラップリスト -->
+  <div class="laps-section" id="lapsSection">
+    <div class="divider"></div>
+    <div class="section-header" style="margin-top:20px">ラップタイム</div>
+    <div class="lap-list" id="lapList"></div>
+  </div>
+
+  <!-- ③ 履歴パネル -->
+  <div class="history-section" id="historySection">
+    <div class="history-header-row">
+      <span class="section-header" style="margin:0">使用履歴</span>
+      <button class="history-clear-btn" onclick="clearHistory()">すべて削除</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <!-- キーボードショートカットヒント -->
+  <div class="shortcut-hint">
+    <kbd>Space</kbd> スタート/ストップ &nbsp;
+    <kbd>R</kbd> リセット &nbsp;
+    <kbd>L</kbd> ラップ &nbsp;
+    <kbd>T</kbd> テーマ
+  </div>
+
+</div>
+
+<script>
+// =============================================
+// 状態変数
+// =============================================
+let mode = 'sw';
+let running = false;
+let startTime = null;
+let elapsed = 0;
+let intervalId = null;
+let timerTotal = 0;
+let timerRemaining = 0;
+let laps = [];
+let lapStart = 0;
+let finished = false;
+// ④ ポモドーロ用
+let pomoPhase = 'work';   // 'work' | 'short_break' | 'long_break'
+let pomoSession = 0;       // 0〜3（4回で長休憩）
+
+// =============================================
+// ① テーマ切替
+// 設計：HTML要素の data-theme 属性を切り替えるだけ。
+// CSS変数が自動的に全色を更新する。
+// localStorageに保存して次回も同じテーマで開く。
+// =============================================
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  const next = isDark ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  document.getElementById('themeBtn').textContent = isDark ? '☀️' : '🌙';
+  localStorage.setItem('theme', next);
+}
+
+// ページ読み込み時にテーマを復元
+(function initTheme() {
+  const saved = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  document.getElementById('themeBtn').textContent = saved === 'dark' ? '🌙' : '☀️';
+})();
+
+// =============================================
+// ③ 履歴保存
+// 設計：タイマー終了・ストップウォッチ停止時に
+// localStorage へ JSON 形式で保存。
+// 最大50件まで保持（古いものを自動削除）。
+// =============================================
+function saveHistory(type, duration) {
+  const item = {
+    type,        // 'sw' | 'timer' | 'pomo'
+    duration,    // 表示用文字列
+    date: new Date().toLocaleString('ja-JP', {
+      month: 'numeric', day: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    })
+  };
+  let hist = loadHistory();
+  hist.unshift(item);
+  if (hist.length > 50) hist = hist.slice(0, 50);
+  localStorage.setItem('timerHistory', JSON.stringify(hist));
+}
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem('timerHistory')) || []; }
+  catch { return []; }
+}
+
+function clearHistory() {
+  if (!confirm('履歴をすべて削除しますか？')) return;
+  localStorage.removeItem('timerHistory');
+  renderHistory();
+}
+
+function renderHistory() {
+  const hist = loadHistory();
+  const list = document.getElementById('historyList');
+  if (hist.length === 0) {
+    list.innerHTML = '<div class="empty-state">まだ履歴がありません<br>タイマーを使うと記録されます</div>';
+    return;
+  }
+  const typeLabel = { sw: 'ストップウォッチ', timer: 'タイマー', pomo: 'ポモドーロ' };
+  const typeClass = { sw: 'badge-sw', timer: 'badge-timer', pomo: 'badge-pomo' };
+  list.innerHTML = hist.map(h => `
+    <div class="history-item">
+      <span class="history-badge ${typeClass[h.type]}">${typeLabel[h.type]}</span>
+      <span class="history-val">${h.duration}</span>
+      <span class="history-date">${h.date}</span>
+    </div>
+  `).join('');
+}
+
+// =============================================
+// タブ切り替え
+// =============================================
+function switchTab(newMode) {
+  handleReset();
+  mode = newMode;
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', ['sw','timer','pomo','history'][i] === newMode);
+  });
+
+  const isSw = newMode === 'sw';
+  const isTimer = newMode === 'timer';
+  const isPomo = newMode === 'pomo';
+  const isHist = newMode === 'history';
+
+  cls('timerInputArea', 'visible', isTimer);
+  cls('pomoSettings',   'visible', isPomo);
+  cls('pomoBadge',      'visible', isPomo);
+  cls('pomoDots',       'visible', isPomo);
+  cls('progressWrap',   'visible', isTimer || isPomo);
+  cls('historySection', 'visible', isHist);
+  cls('lapsSection',    'visible', false);
+  document.getElementById('mainBtnRow').style.display = isHist ? 'none' : '';
+  document.getElementById('swSpacer').style.display = (isTimer||isPomo||isHist) ? 'none' : '';
+
+  if (isHist) { renderHistory(); return; }
+
+  laps = [];
+  document.getElementById('lapList').innerHTML = '';
+  const lapBtn = document.getElementById('lapResetBtn');
+  lapBtn.textContent = 'リセット';
+  lapBtn.style.width = '';
+
+  if (isPomo) { pomoPhase = 'work'; pomoSession = 0; updatePomoUI(); updatePomoDisplay(); }
+  else if (isTimer) updateTimerDisplay();
+  else updateSwDisplay(0);
+}
+
+function cls(id, className, show) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (show) el.classList.add(className);
+  else el.classList.remove(className);
+}
+
+// =============================================
+// プリセット
+// =============================================
+function setPreset(secs) {
+  document.getElementById('timerMin').value = Math.floor(secs / 60);
+  document.getElementById('timerSec').value = secs % 60;
+  handleReset(); updateTimerDisplay();
+}
+
+// =============================================
+// スタート / ストップ
+// =============================================
+function handleStartStop() {
+  if (mode === 'sw')    running ? stopSw()    : startSw();
+  else if (mode === 'timer') running ? stopTimer() : startTimer();
+  else if (mode === 'pomo')  running ? stopPomo()  : startPomo();
+}
+
+// =============================================
+// ストップウォッチ
+// =============================================
+function startSw() {
+  startTime = Date.now() - elapsed;
+  lapStart = lapStart || startTime;
+  running = true; finished = false;
+  showBanner(false);
+  document.getElementById('startStopBtn').textContent = 'ストップ';
+  document.getElementById('startStopBtn').classList.add('stop');
+  document.getElementById('lapResetBtn').textContent = 'ラップ';
+  document.getElementById('lapResetBtn').style.width = '56px';
+  document.getElementById('timeDisplay').className = 'time-display running';
+  intervalId = setInterval(() => { elapsed = Date.now() - startTime; updateSwDisplay(elapsed); }, 30);
+}
+
+function stopSw() {
+  running = false; clearInterval(intervalId);
+  document.getElementById('startStopBtn').textContent = 'スタート';
+  document.getElementById('startStopBtn').classList.remove('stop');
+  document.getElementById('lapResetBtn').textContent = 'リセット';
+  document.getElementById('lapResetBtn').style.width = '';
+  document.getElementById('timeDisplay').className = 'time-display';
+  // ③ 履歴保存：1秒以上なら保存
+  if (elapsed > 1000) saveHistory('sw', formatTime(elapsed, true));
+}
+
+function handleLapReset() {
+  if (mode === 'sw') { if (running) recordLap(); else handleReset(); }
+  else handleReset();
+}
+
+function recordLap() {
+  const now = Date.now();
+  const split = now - lapStart;
+  lapStart = now;
+  laps.unshift({ num: laps.length + 1, total: elapsed, split });
+  cls('lapsSection', 'visible', true);
+  renderLaps();
+}
+
+function renderLaps() {
+  document.getElementById('lapList').innerHTML = laps.map(l =>
+    `<div class="lap-item">
+      <span class="lap-num">Lap ${l.num}</span>
+      <span class="lap-split">${formatTime(l.split, true)}</span>
+      <span class="lap-time">${formatTime(l.total, true)}</span>
+    </div>`
+  ).join('');
+}
+
+function updateSwDisplay(ms) {
+  const { main, cs } = splitTime(ms);
+  document.getElementById('mainTime').textContent = main;
+  document.getElementById('msTime').textContent = '.' + cs;
+}
+
+// =============================================
+// タイマー
+// =============================================
+function startTimer() {
+  if (timerRemaining <= 0 || finished) {
+    const m = parseInt(document.getElementById('timerMin').value) || 0;
+    const s = parseInt(document.getElementById('timerSec').value) || 0;
+    timerTotal = m * 60 + s; timerRemaining = timerTotal;
+  }
+  if (timerRemaining <= 0) return;
+  finished = false; showBanner(false); running = true;
+  startTime = Date.now();
+  const startRem = timerRemaining;
+  document.getElementById('startStopBtn').textContent = 'ストップ';
+  document.getElementById('startStopBtn').classList.add('stop');
+  document.getElementById('timerInputArea').style.opacity = '0.4';
+  document.getElementById('timerInputArea').style.pointerEvents = 'none';
+  document.getElementById('timeDisplay').className = 'time-display running';
+  intervalId = setInterval(() => {
+    timerRemaining = Math.max(0, startRem - (Date.now() - startTime) / 1000);
+    updateTimerDisplay();
+    updateProgressBar(timerRemaining, timerTotal, '');
+    if (timerRemaining <= 0) timerFinish();
+  }, 100);
+}
+
+function stopTimer() {
+  running = false; clearInterval(intervalId);
+  document.getElementById('startStopBtn').textContent = 'スタート';
+  document.getElementById('startStopBtn').classList.remove('stop');
+  document.getElementById('timerInputArea').style.opacity = '';
+  document.getElementById('timerInputArea').style.pointerEvents = '';
+  document.getElementById('timeDisplay').className = 'time-display';
+}
+
+function timerFinish() {
+  clearInterval(intervalId);
+  running = false; finished = true; timerRemaining = 0;
+  updateTimerDisplay();
+  document.getElementById('startStopBtn').textContent = 'スタート';
+  document.getElementById('startStopBtn').classList.remove('stop');
+  document.getElementById('timerInputArea').style.opacity = '';
+  document.getElementById('timerInputArea').style.pointerEvents = '';
+  document.getElementById('timeDisplay').className = 'time-display finished';
+  document.getElementById('progressBar').style.width = '0%';
+  showBanner(true, '⏰ 時間になりました！');
+  playBeep();
+  // ③ 履歴保存
+  const m = Math.floor(timerTotal / 60), s = timerTotal % 60;
+  saveHistory('timer', `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
+}
+
+function updateTimerDisplay() {
+  const secs = timerRemaining > 0 ? timerRemaining : (() => {
+    const m = parseInt(document.getElementById('timerMin').value) || 0;
+    const s = parseInt(document.getElementById('timerSec').value) || 0;
+    return m * 60 + s;
+  })();
+  document.getElementById('mainTime').textContent =
+    String(Math.floor(secs / 60)).padStart(2,'0') + ':' +
+    String(Math.floor(secs % 60)).padStart(2,'0');
+  document.getElementById('msTime').textContent = '';
+}
+
+// =============================================
+// ④ ポモドーロモード
+// 設計：phase（作業/短休憩/長休憩）という「状態」を持ち、
+// タイマーが終わるたびに次の状態へ自動遷移する。
+// 4セッションごとに長い休憩を挟むのがポモドーロ技法のルール。
+// =============================================
+function getPomoSecs() {
+  return {
+    work:  (parseInt(document.getElementById('pomoWork').value)  || 25) * 60,
+    short: (parseInt(document.getElementById('pomoShort').value) || 5)  * 60,
+    long:  (parseInt(document.getElementById('pomoLong').value)  || 15) * 60,
+  };
+}
+
+function startPomo() {
+  const t = getPomoSecs();
+  timerTotal = pomoPhase === 'work' ? t.work : pomoPhase === 'short_break' ? t.short : t.long;
+  timerRemaining = timerTotal;
+  finished = false; running = true; showBanner(false);
+  startTime = Date.now();
+  const startRem = timerRemaining;
+  const colorCls = pomoPhase === 'work' ? 'pomo-work' : pomoPhase === 'short_break' ? 'pomo-short' : 'pomo-long';
+  const barCls   = pomoPhase === 'work' ? 'work' : pomoPhase === 'short_break' ? 'short' : 'long';
+  document.getElementById('startStopBtn').textContent = 'ストップ';
+  document.getElementById('startStopBtn').classList.add('stop');
+  document.getElementById('pomoSettings').style.opacity = '0.4';
+  document.getElementById('pomoSettings').style.pointerEvents = 'none';
+  document.getElementById('timeDisplay').className = 'time-display ' + colorCls;
+  intervalId = setInterval(() => {
+    timerRemaining = Math.max(0, startRem - (Date.now() - startTime) / 1000);
+    updatePomoDisplay();
+    updateProgressBar(timerRemaining, timerTotal, barCls);
+    if (timerRemaining <= 0) pomoFinish();
+  }, 100);
+}
+
+function stopPomo() {
+  running = false; clearInterval(intervalId);
+  document.getElementById('startStopBtn').textContent = 'スタート';
+  document.getElementById('startStopBtn').classList.remove('stop');
+  document.getElementById('pomoSettings').style.opacity = '';
+  document.getElementById('pomoSettings').style.pointerEvents = '';
+  document.getElementById('timeDisplay').className = 'time-display';
+}
+
+function pomoFinish() {
+  clearInterval(intervalId);
+  running = false; finished = true; timerRemaining = 0;
+  document.getElementById('startStopBtn').textContent = 'スタート';
+  document.getElementById('startStopBtn').classList.remove('stop');
+  document.getElementById('pomoSettings').style.opacity = '';
+  document.getElementById('pomoSettings').style.pointerEvents = '';
+  document.getElementById('progressBar').style.width = '0%';
+  playBeep();
+
+  if (pomoPhase === 'work') {
+    // ③ 作業セッション完了を履歴保存
+    saveHistory('pomo', `🍅 作業 ${document.getElementById('pomoWork').value}分 セッション${pomoSession + 1}`);
+    pomoSession++;
+    if (pomoSession >= 4) {
+      pomoPhase = 'long_break'; pomoSession = 0;
+      showBanner(true, '🎉 4セッション達成！長い休憩を取ろう');
+    } else {
+      pomoPhase = 'short_break';
+      showBanner(true, '✅ 作業完了！短い休憩を取ろう');
+    }
+  } else {
+    pomoPhase = 'work';
+    showBanner(true, '☕ 休憩終了！次の作業を始めよう');
+  }
+
+  updatePomoUI();
+  updatePomoDisplay();
+}
+
+function updatePomoUI() {
+  const map = {
+    work:        { text: '🍅 作業時間', cls: 'work' },
+    short_break: { text: '☕ 短い休憩', cls: 'short' },
+    long_break:  { text: '🛌 長い休憩', cls: 'long' },
+  };
+  const p = map[pomoPhase];
+  const label = document.getElementById('pomoPhaseLabel');
+  label.textContent = p.text;
+  label.className = 'pomo-phase-label ' + p.cls;
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById('dot' + i);
+    dot.className = 'pomo-dot';
+    if (i < pomoSession) dot.classList.add('done');
+    else if (i === pomoSession && pomoPhase === 'work') dot.classList.add('current');
+  }
+}
+
+function updatePomoDisplay() {
+  const t = getPomoSecs();
+  const total = pomoPhase === 'work' ? t.work : pomoPhase === 'short_break' ? t.short : t.long;
+  const secs = timerRemaining > 0 ? timerRemaining : total;
+  document.getElementById('mainTime').textContent =
+    String(Math.floor(secs / 60)).padStart(2,'0') + ':' +
+    String(Math.floor(secs % 60)).padStart(2,'0');
+  document.getElementById('msTime').textContent = '';
+}
+
+function updateProgressBar(remaining, total, colorCls) {
+  if (!total) return;
+  const pct = (remaining / total) * 100;
+  const bar = document.getElementById('progressBar');
+  bar.style.width = pct + '%';
+  bar.className = 'progress-bar' + (pct < 20 ? ' low' : colorCls ? ' ' + colorCls : '');
+}
+
+// =============================================
+// リセット共通
+// =============================================
+function handleReset() {
+  clearInterval(intervalId);
+  running = false; elapsed = 0; lapStart = 0;
+  timerRemaining = 0; laps = []; finished = false;
+  document.getElementById('startStopBtn').textContent = 'スタート';
+  document.getElementById('startStopBtn').classList.remove('stop');
+  document.getElementById('lapResetBtn').textContent = 'リセット';
+  document.getElementById('lapResetBtn').style.width = '';
+  document.getElementById('timeDisplay').className = 'time-display';
+  showBanner(false);
+  document.getElementById('timerInputArea').style.opacity = '';
+  document.getElementById('timerInputArea').style.pointerEvents = '';
+  document.getElementById('pomoSettings').style.opacity = '';
+  document.getElementById('pomoSettings').style.pointerEvents = '';
+  document.getElementById('progressBar').style.width = '100%';
+  document.getElementById('progressBar').className = 'progress-bar';
+  document.getElementById('lapList').innerHTML = '';
+  cls('lapsSection', 'visible', false);
+  if (mode === 'sw') updateSwDisplay(0);
+  else if (mode === 'timer') updateTimerDisplay();
+  else if (mode === 'pomo') { updatePomoUI(); updatePomoDisplay(); }
+}
+
+// =============================================
+// ユーティリティ
+// =============================================
+function splitTime(ms) {
+  const t = Math.floor(ms / 1000);
+  return {
+    main: String(Math.floor(t / 60)).padStart(2,'0') + ':' + String(t % 60).padStart(2,'0'),
+    cs: String(Math.floor((ms % 1000) / 10)).padStart(2,'0')
+  };
+}
+function formatTime(ms, showMs) {
+  const { main, cs } = splitTime(ms);
+  return showMs ? main + '.' + cs : main;
+}
+
+function showBanner(show, msg) {
+  const el = document.getElementById('alertBanner');
+  if (msg) el.textContent = msg;
+  el.classList.toggle('show', show);
+}
+
+function playBeep() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.2, 0.4].forEach(t => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.3, ctx.currentTime + t);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.15);
+      osc.start(ctx.currentTime + t); osc.stop(ctx.currentTime + t + 0.15);
+    });
+  } catch(e) {}
+}
+
+// =============================================
+// キーボードショートカット
+// Space: スタート/ストップ、R: リセット、L: ラップ、T: テーマ
+// =============================================
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); handleStartStop(); }
+  if (e.key === 'r' || e.key === 'R') handleReset();
+  if (e.key === 't' || e.key === 'T') toggleTheme();
+  if (e.key === 'l' || e.key === 'L') handleLapReset();
+});
+
+// 入力変更でリアルタイム表示更新
+['timerMin','timerSec'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { if (!running) { timerRemaining = 0; updateTimerDisplay(); }});
+});
+['pomoWork','pomoShort','pomoLong'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { if (!running && mode === 'pomo') { timerRemaining = 0; updatePomoDisplay(); }});
+});
+
+// 初期表示
+updateSwDisplay(0);
+</script>
+</body>
+</html>
